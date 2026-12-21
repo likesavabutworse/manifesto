@@ -18,19 +18,15 @@ func isOCIRef(s string) bool {
 	return strings.HasPrefix(s, "oci://")
 }
 
-// VerifyOptions configures signature verification for oci:// policy bundles.
-// The zero value means unauthenticated: a bundle with no .signatures.json is
-// trusted as-is, and one that does have a signature fails.
-// OPA's bundle reader refuses a signed bundle when no verification key is
-// configuredw
+// The zero value is unauthenticated: an unsigned bundle is trusted as-is, and
+// a signed one is refused because OPA's reader fails when no key is configured.
 type VerifyOptions struct {
-	PublicKey string // PEM-encoded public key
-	Algorithm string // JWS algorithm, e.g. "RS256"; defaults to opa build's own default (RS256) when PublicKey is set
+	PublicKey string
+	Algorithm string // defaults to RS256, opa build's own default
 }
 
-// pullBundle is LoadModules's hook for fetching an oci:// dirs entry,
-// overridden in tests so they can inject a fake registry client without
-// routing production code through plain HTTP.
+// A var so tests can inject a fake registry client without routing production
+// code through plain HTTP.
 var pullBundle = pullOCIBundle
 
 func pullOCIBundle(ref string, verify VerifyOptions) (*bundle.Bundle, error) {
@@ -41,8 +37,7 @@ func pullOCIBundle(ref string, verify VerifyOptions) (*bundle.Bundle, error) {
 	return pullOCIBundleWith(client, ref, verify)
 }
 
-// pullOCIBundleWith is pullOCIBundle with the OCI client injected, so tests
-// can point it at a fake registry (e.g. with registry.ClientOptPlainHTTP()).
+// Takes the client so tests can point it at a fake registry.
 func pullOCIBundleWith(client *registry.Client, ref string, verify VerifyOptions) (*bundle.Bundle, error) {
 	result, err := client.Generic().PullGeneric(ref, registry.GenericPullOptions{})
 	if err != nil {

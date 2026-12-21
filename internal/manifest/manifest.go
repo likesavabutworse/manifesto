@@ -1,7 +1,3 @@
-// Package manifest turns a Helm chart (rendered in-process with the Helm
-// SDK) or a set of already-rendered YAML files into a flat list of
-// Resources, each carrying enough location context to point a finding back
-// at its source.
 package manifest
 
 import (
@@ -72,8 +68,8 @@ func IsChart(path string) bool {
 	return err == nil
 }
 
-// It does not use pkg/action, which drags in the cluster client, storage
-// drivers and provenance code.
+// Renders with pkg/engine, not pkg/action, which drags in the cluster client,
+// storage drivers and provenance code.
 func RenderChart(ctx context.Context, chartPath string, opts RenderOptions) ([]Resource, error) {
 	loaded, err := loader.Load(chartPath)
 	if err != nil {
@@ -236,7 +232,6 @@ func chartRelative(chartRoot, source string) string {
 	return source
 }
 
-// Input piped from `helm template` keeps its "# Source:" template attribution.
 func LoadPath(path string) ([]Resource, error) {
 	if path == "-" {
 		b, err := io.ReadAll(os.Stdin)
@@ -285,12 +280,9 @@ func LoadPath(path string) ([]Resource, error) {
 	return out, nil
 }
 
-// Parse decodes a multi-document YAML stream into Resources. file names the
-// stream for location reporting. For a stream with no file of its own (a
-// chart render, or stdin), a "# Source:" comment emitted by Helm names the
-// template instead; a real file keeps its own path and line numbers, since
-// those are what an editor can open. chartRoot, when set, maps Source paths
-// under the chart directory.
+// A real file keeps its own path and line numbers because an editor can open
+// them; a chart render or stdin takes the template name from Helm's
+// "# Source:" comment instead.
 func Parse(data []byte, file, chartRoot string) ([]Resource, error) {
 	useSource := file == "" || file == "<stdin>"
 	dec := yaml.NewDecoder(bytes.NewReader(data))
@@ -376,7 +368,6 @@ func sourceComment(doc *yaml.Node) string {
 
 func normalize(raw any) (map[string]any, error) {
 	if _, ok := raw.(map[string]any); !ok {
-		// A top-level scalar, list, or empty document: not an object.
 		return nil, nil
 	}
 	b, err := json.Marshal(raw)

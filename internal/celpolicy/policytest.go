@@ -29,7 +29,7 @@ type Case struct {
 
 type TestResult struct {
 	Policy, Case string
-	Err          error // nil when the case passed
+	Err          error
 }
 
 // Objects go through the same JSON round trip as a rendered chart (convert),

@@ -1,5 +1,5 @@
-// Package scaffold writes a starter policy and its test, so a first custom
-// rule starts from something that already runs rather than a blank file.
+// Package scaffold exists so a first custom rule starts from something that
+// already runs.
 package scaffold
 
 import (

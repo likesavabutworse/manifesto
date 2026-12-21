@@ -108,9 +108,7 @@ func addPolicyFlag(cmd *cobra.Command, dirs *[]string) {
 	cmd.Flags().StringSliceVarP(dirs, "policy", "p", nil, "directory of .rego and ValidatingAdmissionPolicy .yaml policies, or an oci://registry/repo:tag OPA bundle (repeatable; default "+scaffold.DefaultDir+" if present)")
 }
 
-// localOnly drops oci:// bundle refs, leaving only filesystem directories.
-// ValidatingAdmissionPolicy/CEL policies are filesystem-only
-// so celpolicy.Load/LoadTests shouldn't see an oci:// entry.
+// CEL policies are filesystem-only, so they must not see oci:// entries.
 func localOnly(dirs []string) []string {
 	var out []string
 	for _, d := range dirs {
@@ -122,8 +120,6 @@ func localOnly(dirs []string) []string {
 	return out
 }
 
-// policyVerifyFlags holds --policy-verify-key/-alg before they're resolved
-// into a policy.VerifyOptions
 type policyVerifyFlags struct {
 	keyFile string
 	alg     string
@@ -356,9 +352,7 @@ func runScan(ctx context.Context, target string, o *scanOptions, stdout, stderr 
 
 type output struct{ format, path string }
 
-// outputFormats is the one place that knows which --output formats exist
-// and how to render each: parseOutputs validates against it and write
-// dispatches through it, so the two can't list a different set of formats.
+// One table drives both validation and rendering, so they can't list different formats.
 var outputFormats = []struct {
 	name string
 	fn   func(w io.Writer, findings []report.Finding, summary report.Summary, color bool) error

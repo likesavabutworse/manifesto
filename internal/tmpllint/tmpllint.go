@@ -1,12 +1,9 @@
-// Package tmpllint checks a chart's raw template source, before rendering,
-// for chart-authoring smells a rendered-manifest policy can't see: by the
-// time a value is rendered, you can't tell whether it was templated.
+// Package tmpllint checks raw template source because, once a value is
+// rendered, you can't tell whether it was templated.
 //
-// Each template is parsed with text/template/parse (the parser Helm itself
-// uses), which splits literal text from {{ actions }} and {{/* comments */}}
-// exactly. Everything that isn't literal text is masked out, keeping line
-// breaks, and the checks then only match values that are literal from start
-// to end, with real template line numbers.
+// Everything that isn't literal text is masked out (keeping line breaks), so
+// checks only match values that are literal from start to end, with real
+// template line numbers.
 package tmpllint
 
 import (
@@ -30,8 +27,8 @@ type Check struct {
 	exempt   func(value string) bool
 }
 
-// mask replaces every byte of template syntax. It can't occur in a chart's
-// literal YAML, so a value containing it was (at least partly) templated.
+// Can't occur in a chart's literal YAML, so a value containing it was (at
+// least partly) templated.
 const mask = '\x00'
 
 var Checks = []Check{

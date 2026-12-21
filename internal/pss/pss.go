@@ -1,8 +1,6 @@
-// Package pss evaluates pod-bearing resources against the Kubernetes Pod
-// Security Standards, using the same check implementations the API
-// server's PodSecurity admission plugin runs (k8s.io/pod-security-admission).
-// A chart that passes here passes a namespace labeled with the same
-// pod-security.kubernetes.io/enforce level.
+// Package pss uses the same check implementations as the API server's
+// PodSecurity admission plugin, so a chart that passes here passes a namespace
+// labeled with the same pod-security.kubernetes.io/enforce level.
 package pss
 
 import (

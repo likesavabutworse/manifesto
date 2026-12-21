@@ -1,7 +1,4 @@
-// Package policy loads Rego policies (the embedded built-ins plus any user
-// directories) and evaluates them against one rendered resource at a time.
-//
-// Authoring contract, kept deliberately close to Conftest's so existing
+// Package policy follows Conftest's authoring contract so existing Rego
 // policies carry over:
 //
 //   - Any package that defines a `deny` or `warn` rule is a policy. Its ID is
@@ -59,25 +56,20 @@ type Violation struct {
 }
 
 type Options struct {
-	Dirs       []string
-	NoBuiltins bool
-	Resources  []map[string]any
-	Print      io.Writer
-	Verify     VerifyOptions
-	// AllowUnsafeBuiltins re-enables the builtins that read the environment or
-	// the network; see unsafeBuiltins.
+	Dirs                []string
+	NoBuiltins          bool
+	Resources           []map[string]any
+	Print               io.Writer
+	Verify              VerifyOptions
 	AllowUnsafeBuiltins bool
 }
 
 type Engine struct {
 	Policies []*Policy
-	// Warnings are non-fatal load problems, e.g. a user package with no deny or
-	// warn rule (usually a typo).
 	Warnings []string
 }
 
-// LoadModules parses every built-in and user .rego file. Exposed for the
-// test runner, which needs the same module set the scanner sees.
+// Exported because the test runner needs the same module set the scanner sees.
 func LoadModules(dirs []string, noBuiltins bool, verify VerifyOptions) (map[string]*ast.Module, map[string]bool, error) {
 	modules := map[string]*ast.Module{}
 	builtin := map[string]bool{}
@@ -142,8 +134,8 @@ func LoadModules(dirs []string, noBuiltins bool, verify VerifyOptions) (map[stri
 	return modules, builtin, nil
 }
 
-// parse accepts both Rego v1 and the pre-1.0 syntax
-// OPA compiles mixed-version modules together.
+// Falls back to pre-1.0 syntax so existing policies still load; OPA compiles
+// mixed-version modules together.
 func parse(name, src string) (*ast.Module, error) {
 	m, err := ast.ParseModuleWithOpts(name, src, ast.ParserOptions{ProcessAnnotation: true, RegoVersion: ast.RegoV1})
 	if err == nil {
@@ -161,7 +153,6 @@ func parse(name, src string) (*ast.Module, error) {
 // environment (CI tokens) to a server of its choosing.
 var unsafeBuiltins = []string{"http.send", "opa.runtime", "net.lookup_ip_addr"}
 
-// Capabilities is the set of builtins a policy may call.
 func Capabilities(allowUnsafe bool) *ast.Capabilities {
 	caps := ast.CapabilitiesForThisVersion()
 	if !allowUnsafe {
@@ -172,14 +163,13 @@ func Capabilities(allowUnsafe bool) *ast.Capabilities {
 	return caps
 }
 
-// NewCompiler returns the compiler every policy path must use, so the
-// restriction can't be skipped by one command.
+// Every policy path must compile through this, so one command can't skip the
+// restriction.
 func NewCompiler(allowUnsafe bool) *ast.Compiler {
 	return ast.NewCompiler().WithEnablePrintStatements(true).WithCapabilities(Capabilities(allowUnsafe))
 }
 
-// WithUnsafeHint tells the user how to opt in when a compile error is a
-// blocked builtin; OPA only says the function is undefined.
+// OPA only reports a blocked builtin as an undefined function, so say how to opt in.
 func WithUnsafeHint(err error, allowUnsafe bool) error {
 	if err == nil || allowUnsafe {
 		return err

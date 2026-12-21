@@ -17,8 +17,7 @@ import (
 
 const DefaultPath = ".manifesto/ignore.yaml"
 
-// Entry ignores the findings that match all of its set fields. Every field
-// is a glob where * matches any run of characters, including "/".
+// Every field is a glob where * also matches "/".
 type Entry struct {
 	Policy    string `yaml:"policy"`
 	Resource  string `yaml:"resource"`  // "Kind/name"
@@ -30,7 +29,6 @@ type Entry struct {
 
 	// Globs are compiled once at Load, not per Match call: a scan can run
 	// Match once per finding, and these patterns never change in between.
-	// A nil field (an unset glob) always matches.
 	policyRe, resourceRe, namespaceRe, fileRe *regexp.Regexp
 }
 
@@ -129,8 +127,6 @@ func fileMatches(re *regexp.Regexp, file string) bool {
 	return false
 }
 
-// compileGlob turns a glob (* matches any run of characters, including "/")
-// into a compiled regexp, once, at Load time.
 func compileGlob(pattern string) (*regexp.Regexp, error) {
 	return regexp.Compile("^" + strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, ".*") + "$")
 }

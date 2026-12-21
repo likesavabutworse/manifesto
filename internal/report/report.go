@@ -1,4 +1,3 @@
-// Package report renders findings and decides the exit code.
 package report
 
 import (

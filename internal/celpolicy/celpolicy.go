@@ -2,9 +2,7 @@
 // rendered resources, so the policy a team enforces at admission is the same
 // file checked at PR time.
 //
-// A policy file is a ValidatingAdmissionPolicy, optionally with
-// ValidatingAdmissionPolicyBindings and the param objects they reference, all
-// in ordinary YAML files under a policy directory. Differences from a cluster:
+// Differences from a cluster:
 //
 //   - A policy with no binding applies to every matching resource, as if it
 //     had one Deny binding. A cluster ignores an unbound policy.
