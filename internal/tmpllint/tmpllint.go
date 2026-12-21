@@ -117,7 +117,20 @@ func Source(name, src string) ([]Finding, error) {
 		return nil, nil
 	}
 	var out []Finding
+	// Lines inside a block scalar are file content (a ConfigMap holding a
+	// compose file, say), not chart structure, so an `image:` there is not a
+	// container image.
+	blockIndent := -1
 	for i, line := range strings.Split(masked, "\n") {
+		if blockIndent >= 0 {
+			if strings.TrimSpace(line) == "" || indentOf(line) > blockIndent {
+				continue
+			}
+			blockIndent = -1
+		}
+		if blockScalarStart.MatchString(line) {
+			blockIndent = indentOf(line)
+		}
 		for _, c := range Checks {
 			if m := c.re.FindStringSubmatch(line); m != nil && (c.exempt == nil || !c.exempt(m[1])) {
 				out = append(out, Finding{
@@ -128,6 +141,12 @@ func Source(name, src string) ([]Finding, error) {
 		}
 	}
 	return out, nil
+}
+
+var blockScalarStart = regexp.MustCompile(`(?:^|[:\-])\s*[|>][-+0-9]*\s*(?:#.*)?$`)
+
+func indentOf(line string) int {
+	return len(line) - len(strings.TrimLeft(line, " \t"))
 }
 
 const ignoreDirective = "manifesto:ignore"

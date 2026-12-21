@@ -141,3 +141,38 @@ metadata:
 		t.Errorf("got %v, want %s", got, want)
 	}
 }
+
+// Text inside a block scalar is file content, not chart structure.
+func TestBlockScalarContentIsNotChecked(t *testing.T) {
+	src := `apiVersion: v1
+kind: ConfigMap
+data:
+  compose.yml: |
+    services:
+      web:
+        image: nginx
+
+        namespace: example
+  folded: >-
+    image: nginx
+  list:
+    - |
+      image: nginx
+  after: ok
+`
+	fs, err := Source("cm.yaml", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fs) != 0 {
+		t.Errorf("want no findings inside block scalars, got %+v", fs)
+	}
+
+	fs, err = Source("pod.yaml", src+"image: nginx\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fs) != 1 || fs[0].Line != 16 {
+		t.Errorf("a real image after the block must still be flagged at line 16, got %+v", fs)
+	}
+}
