@@ -24,6 +24,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -63,6 +64,9 @@ type Options struct {
 	Resources  []map[string]any
 	Print      io.Writer
 	Verify     VerifyOptions
+	// AllowUnsafeBuiltins re-enables the builtins that read the environment or
+	// the network; see unsafeBuiltins.
+	AllowUnsafeBuiltins bool
 }
 
 type Engine struct {
@@ -151,16 +155,53 @@ func parse(name, src string) (*ast.Module, error) {
 	return nil, err
 }
 
+// unsafeBuiltins reach outside the rendered chart. Policy directories are
+// picked up from the working directory and from oci:// bundles, so a policy is
+// untrusted input: with these on, a cloned repo could send the scanner's
+// environment (CI tokens) to a server of its choosing.
+var unsafeBuiltins = []string{"http.send", "opa.runtime", "net.lookup_ip_addr"}
+
+// Capabilities is the set of builtins a policy may call.
+func Capabilities(allowUnsafe bool) *ast.Capabilities {
+	caps := ast.CapabilitiesForThisVersion()
+	if !allowUnsafe {
+		caps.Builtins = slices.DeleteFunc(caps.Builtins, func(b *ast.Builtin) bool {
+			return slices.Contains(unsafeBuiltins, b.Name)
+		})
+	}
+	return caps
+}
+
+// NewCompiler returns the compiler every policy path must use, so the
+// restriction can't be skipped by one command.
+func NewCompiler(allowUnsafe bool) *ast.Compiler {
+	return ast.NewCompiler().WithEnablePrintStatements(true).WithCapabilities(Capabilities(allowUnsafe))
+}
+
+// WithUnsafeHint tells the user how to opt in when a compile error is a
+// blocked builtin; OPA only says the function is undefined.
+func WithUnsafeHint(err error, allowUnsafe bool) error {
+	if err == nil || allowUnsafe {
+		return err
+	}
+	for _, name := range unsafeBuiltins {
+		if strings.Contains(err.Error(), name) {
+			return fmt.Errorf("%w\n(%s is disabled because policies are untrusted input; pass --allow-unsafe-builtins to allow it)", err, name)
+		}
+	}
+	return err
+}
+
 func Load(ctx context.Context, opts Options) (*Engine, error) {
 	modules, builtin, err := LoadModules(opts.Dirs, opts.NoBuiltins, opts.Verify)
 	if err != nil {
 		return nil, err
 	}
 
-	compiler := ast.NewCompiler().WithEnablePrintStatements(true)
+	compiler := NewCompiler(opts.AllowUnsafeBuiltins)
 	compiler.Compile(modules)
 	if compiler.Failed() {
-		return nil, fmt.Errorf("compiling policies:\n%s", formatErrors(compiler.Errors))
+		return nil, WithUnsafeHint(fmt.Errorf("compiling policies:\n%s", formatErrors(compiler.Errors)), opts.AllowUnsafeBuiltins)
 	}
 
 	resources := make([]any, len(opts.Resources))
@@ -234,6 +275,7 @@ func Load(ctx context.Context, opts Options) (*Engine, error) {
 		}
 		pq, err := rego.New(
 			rego.Compiler(compiler),
+			rego.Capabilities(Capabilities(opts.AllowUnsafeBuiltins)),
 			rego.Store(store),
 			rego.Query(strings.Join(q, "; ")),
 			rego.EnablePrintStatements(true),

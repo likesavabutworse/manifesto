@@ -10,7 +10,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/open-policy-agent/opa/v1/ast"
 	"github.com/open-policy-agent/opa/v1/tester"
 	"github.com/spf13/cobra"
 
@@ -146,6 +145,10 @@ func (f *policyVerifyFlags) resolve() (policy.VerifyOptions, error) {
 	return policy.VerifyOptions{PublicKey: string(b), Algorithm: f.alg}, nil
 }
 
+func addAllowUnsafeFlag(cmd *cobra.Command, allow *bool) {
+	cmd.Flags().BoolVar(allow, "allow-unsafe-builtins", false, "let policies call http.send, opa.runtime and net.lookup_ip_addr (network and environment access); off by default because policies from a cloned repo or an oci:// bundle are untrusted")
+}
+
 type scanOptions struct {
 	render                     manifest.RenderOptions
 	policies, ignore           []string
@@ -155,6 +158,7 @@ type scanOptions struct {
 	outputs                    []string
 	noColor                    bool
 	verify                     policyVerifyFlags
+	allowUnsafe                bool
 }
 
 func newScanCmd(stdout, stderr io.Writer) *cobra.Command {
@@ -190,6 +194,7 @@ Exit status: 0 no findings at or above --fail-on, 1 findings, 2 error.`,
 	f.BoolVar(&o.render.IncludeTests, "include-tests", false, "also scan helm test hook pods")
 	addPolicyFlag(cmd, &o.policies)
 	addPolicyVerifyFlags(cmd, &o.verify)
+	addAllowUnsafeFlag(cmd, &o.allowUnsafe)
 	f.StringSliceVar(&o.ignore, "ignore", nil, "policy ID to skip everywhere (repeatable or comma-separated)")
 	f.StringVar(&o.ignoreFile, "ignore-file", "", "file of ignore rules (default "+ignore.DefaultPath+" if present)")
 	f.BoolVar(&o.noBuiltins, "no-builtins", false, "only run your own policies (disables built-ins, PSS, and template lint)")
@@ -255,7 +260,7 @@ func runScan(ctx context.Context, target string, o *scanOptions, stdout, stderr 
 		return usage("%v", err)
 	}
 	engine, err := policy.Load(ctx, policy.Options{
-		Dirs: policyDirs(o.policies), NoBuiltins: o.noBuiltins, Resources: objects, Print: stderr, Verify: verify,
+		Dirs: policyDirs(o.policies), NoBuiltins: o.noBuiltins, Resources: objects, Print: stderr, Verify: verify, AllowUnsafeBuiltins: o.allowUnsafe,
 	})
 	if err != nil {
 		return &exitError{code: 2, err: err}
@@ -483,6 +488,7 @@ func newTestCmd(stdout, stderr io.Writer) *cobra.Command {
 	var policies []string
 	var verbose bool
 	var verifyFlags policyVerifyFlags
+	var allowUnsafe bool
 	cmd := &cobra.Command{
 		Use:   "test [policy-dir]...",
 		Short: "Run policy unit tests (Rego test_* rules and CEL PolicyTest files)",
@@ -500,11 +506,11 @@ func newTestCmd(stdout, stderr io.Writer) *cobra.Command {
 				return &exitError{code: 2, err: err}
 			}
 			ch, err := tester.NewRunner().
-				SetCompiler(ast.NewCompiler().WithEnablePrintStatements(true)).
+				SetCompiler(policy.NewCompiler(allowUnsafe)).
 				SetModules(modules).
 				RunTests(cmd.Context(), nil)
 			if err != nil {
-				return &exitError{code: 2, err: err}
+				return &exitError{code: 2, err: policy.WithUnsafeHint(err, allowUnsafe)}
 			}
 			celEngine, err := celpolicy.Load(localOnly(dirs))
 			if err != nil {
@@ -560,6 +566,7 @@ func newTestCmd(stdout, stderr io.Writer) *cobra.Command {
 	}
 	addPolicyFlag(cmd, &policies)
 	addPolicyVerifyFlags(cmd, &verifyFlags)
+	addAllowUnsafeFlag(cmd, &allowUnsafe)
 	cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "list passing tests too")
 	return cmd
 }
@@ -568,6 +575,7 @@ func newPoliciesCmd(stdout io.Writer) *cobra.Command {
 	var policies []string
 	var pssLevel string
 	var verifyFlags policyVerifyFlags
+	var allowUnsafe bool
 	cmd := &cobra.Command{
 		Use:   "policies",
 		Short: "List every check a scan runs",
@@ -581,7 +589,7 @@ func newPoliciesCmd(stdout io.Writer) *cobra.Command {
 			if err != nil {
 				return &exitError{code: 2, err: err}
 			}
-			engine, err := policy.Load(cmd.Context(), policy.Options{Dirs: policyDirs(policies), Verify: verify})
+			engine, err := policy.Load(cmd.Context(), policy.Options{Dirs: policyDirs(policies), Verify: verify, AllowUnsafeBuiltins: allowUnsafe})
 			if err != nil {
 				return &exitError{code: 2, err: err}
 			}
@@ -616,6 +624,7 @@ func newPoliciesCmd(stdout io.Writer) *cobra.Command {
 	}
 	addPolicyFlag(cmd, &policies)
 	addPolicyVerifyFlags(cmd, &verifyFlags)
+	addAllowUnsafeFlag(cmd, &allowUnsafe)
 	cmd.Flags().StringVar(&pssLevel, "pss", string(pss.Restricted), "Pod Security Standards level: restricted, baseline, or off")
 	return cmd
 }

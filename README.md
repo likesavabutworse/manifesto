@@ -108,6 +108,8 @@ manifesto scan -p oci://ghcr.io/acme/policies:1.4.0 \
 
 `--policy-verify-key` takes the PEM public key; `--policy-verify-alg` defaults to `RS256` matching `opa build`'s own default. 
 
+Policies are untrusted input (`.manifesto/policies` is loaded from the working directory), so Rego policies cannot call `http.send`, `opa.runtime` or `net.lookup_ip_addr`, which reach the network and the environment. Pass `--allow-unsafe-builtins` to `scan`, `test` or `policies` if one of your own policies needs them.
+
 ### Example: policies for your own conventions
 
 The built-in checks, while aiming to satisfy common best practices, are generic. The value comes from encoding what *your* organization requires, including for CRDs a generic scanner has never heard of.

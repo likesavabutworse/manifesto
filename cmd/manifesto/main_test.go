@@ -361,3 +361,36 @@ func TestLocalOnly(t *testing.T) {
 		t.Errorf("localOnly() = %v, want %v", got, want)
 	}
 }
+
+func TestUnsafeBuiltinsNeedAFlag(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "env.rego"), []byte(`package env
+
+deny contains msg if {
+	input.kind == "Deployment"
+	opa.runtime().env.MANIFESTO_TEST_NEVER_SET == "x"
+	msg := "unreachable"
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(dir, "web.yaml")
+	if err := os.WriteFile(manifest, []byte("apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: web}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"scan", manifest, "-p", dir, "--no-builtins"},
+		{"test", dir},
+		{"policies", "-p", dir},
+	} {
+		var out, errOut bytes.Buffer
+		if code := run(args, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "opa.runtime") || !strings.Contains(errOut.String(), "--allow-unsafe-builtins") {
+			t.Errorf("%v: want exit 2 naming opa.runtime and the flag, got %d: %s", args, code, errOut.String())
+		}
+		out.Reset()
+		errOut.Reset()
+		if code := run(append(args, "--allow-unsafe-builtins"), &out, &errOut); code == 2 {
+			t.Errorf("%v --allow-unsafe-builtins: %s", args, errOut.String())
+		}
+	}
+}
