@@ -289,8 +289,10 @@ func runScan(ctx context.Context, target string, o *scanOptions, stdout, stderr 
 		local := resourceIgnores(r)
 		add := func(f report.Finding) {
 			f.File, f.Line, f.Resource, f.Namespace = r.File, r.Line, r.ID(), r.Namespace
-			if globalIgnore[f.Policy] || local[f.Policy] || local["all"] ||
-				ignoreList.Match(f.Policy, f.File, f.Resource, f.Namespace) {
+			// Match runs first so the ignore file counts every entry that applies,
+			// not only those no other ignore got to before them.
+			if ignoreList.Match(f.Policy, f.File, f.Resource, f.Namespace) ||
+				globalIgnore[f.Policy] || local[f.Policy] || local["all"] {
 				ignored++
 				return
 			}
@@ -322,7 +324,7 @@ func runScan(ctx context.Context, target string, o *scanOptions, stdout, stderr 
 			return &exitError{code: 2, err: err}
 		}
 		for _, f := range lint {
-			if f.Ignored || globalIgnore[f.Policy] || ignoreList.Match(f.Policy, f.File, "", "") {
+			if ignoreList.Match(f.Policy, f.File, "", "") || f.Ignored || globalIgnore[f.Policy] {
 				ignored++
 				continue
 			}

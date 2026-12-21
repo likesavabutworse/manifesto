@@ -394,3 +394,22 @@ deny contains msg if {
 		}
 	}
 }
+
+// An ignore-file entry that covers a finding is in use even when --ignore
+// hides that finding first.
+func TestIgnoreFileEntryCountsWhenAnotherIgnoreCameFirst(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "ignore.yaml")
+	if err := os.WriteFile(file, []byte(`ignore:
+  - policy: pss.privileged
+    reason: the proxy sidecar needs it
+  - policy: tmpl.hardcoded_image
+    reason: pinned by the platform team
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	run([]string{"scan", "-o", "json", "--ignore-file", file, "--ignore", "pss.privileged,tmpl.hardcoded_image", "../../testdata/charts/bad"}, &out, &errOut)
+	if strings.Contains(errOut.String(), "matched no finding") {
+		t.Errorf("used entries reported as unused: %q", errOut.String())
+	}
+}

@@ -133,7 +133,7 @@ PrometheusRule/app
 
 ### ValidatingAdmissionPolicy
 
-A `.yaml` file in a policy directory that holds a `ValidatingAdmissionPolicy` is loaded next to your Rego, so the same admission policies can be tested in CI 
+A `.yaml` file in a policy directory that holds a `ValidatingAdmissionPolicy` is loaded together with Rego, so the same admission policies can be tested in CI 
 
 See [examples/policies/](examples/policies/) (`min_replicas.yaml`, `no_hostpath.yaml`, and `image_registry.yaml`).
 
