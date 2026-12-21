@@ -344,3 +344,30 @@ func TestMalformedPolicyTests(t *testing.T) {
 		}
 	}
 }
+
+// Kubernetes treats a binding's matchResources with no resourceRules as
+// "match everything the policy matches", so a selector-only binding must
+// still apply.
+func TestBindingWithoutResourceRulesMatchesByObjectSelector(t *testing.T) {
+	e := load(t, map[string]string{"p.yaml": replicasPolicy + `---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: min-replicas-prod
+spec:
+  policyName: min-replicas
+  validationActions: [Deny]
+  matchResources:
+    objectSelector:
+      matchLabels:
+        env: prod
+`})
+	vs, err := e.Eval(context.Background(), deployment(float64(1), map[string]any{"env": "prod"}))
+	if err != nil || len(vs) != 1 {
+		t.Fatalf("selected object should be checked: %+v, %v", vs, err)
+	}
+	vs, err = e.Eval(context.Background(), deployment(float64(1), map[string]any{"env": "dev"}))
+	if err != nil || len(vs) != 0 {
+		t.Fatalf("unselected object should be skipped: %+v, %v", vs, err)
+	}
+}

@@ -538,7 +538,9 @@ func matches(m *admissionv1.MatchResources, obj map[string]any) bool {
 		}
 		return false
 	}
-	if !hit(m.ResourceRules) || hit(m.ExcludeResourceRules) {
+	// Empty rules mean "match all", as in the API server. The policy's own
+	// matchConstraints can't be empty: compile() requires rules there.
+	if (len(m.ResourceRules) > 0 && !hit(m.ResourceRules)) || hit(m.ExcludeResourceRules) {
 		return false
 	}
 	if sel := m.ObjectSelector; sel != nil {
