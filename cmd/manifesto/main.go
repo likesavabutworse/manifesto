@@ -10,6 +10,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/open-policy-agent/opa/v1/storage/inmem"
 	"github.com/open-policy-agent/opa/v1/tester"
 	"github.com/spf13/cobra"
 
@@ -497,13 +498,14 @@ func newTestCmd(stdout, stderr io.Writer) *cobra.Command {
 			if err != nil {
 				return &exitError{code: 2, err: err}
 			}
-			modules, _, err := policy.LoadModules(dirs, false, verify)
+			modules, _, data, err := policy.LoadModules(dirs, false, verify)
 			if err != nil {
 				return &exitError{code: 2, err: err}
 			}
 			ch, err := tester.NewRunner().
 				SetCompiler(policy.NewCompiler(allowUnsafe)).
 				SetModules(modules).
+				SetStore(inmem.NewFromObject(data)).
 				RunTests(cmd.Context(), nil)
 			if err != nil {
 				return &exitError{code: 2, err: policy.WithUnsafeHint(err, allowUnsafe)}

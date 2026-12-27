@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -197,7 +198,7 @@ deny contains msg if {
 	defer func() { pullBundle = old }()
 
 	ref := "oci://" + host + "/policies:v1"
-	modules, builtin, err := LoadModules([]string{ref}, true, VerifyOptions{})
+	modules, builtin, _, err := LoadModules([]string{ref}, true, VerifyOptions{})
 	if err != nil {
 		t.Fatalf("LoadModules: %v", err)
 	}
@@ -322,5 +323,68 @@ func TestPullOCIBundleSignedWithoutVerifyKeyFailsClosed(t *testing.T) {
 	_, err = pullOCIBundleWith(client, "oci://"+host+"/policies:v1", VerifyOptions{})
 	if err == nil {
 		t.Fatal("expected a signed bundle with no verify key configured to be refused, got nil")
+	}
+}
+
+func usePlainHTTPRegistry(t *testing.T) {
+	t.Helper()
+	client, err := registry.NewClient(registry.ClientOptPlainHTTP())
+	if err != nil {
+		t.Fatalf("creating registry client: %v", err)
+	}
+	old := pullBundle
+	pullBundle = func(ref string, verify VerifyOptions) (*bundle.Bundle, error) {
+		return pullOCIBundleWith(client, ref, verify)
+	}
+	t.Cleanup(func() { pullBundle = old })
+}
+
+func serveBundle(t *testing.T, repo string, files map[string]string) string {
+	t.Helper()
+	srv := fakeOCIRegistry(t, repo, "v1", buildBundleTarGz(t, files))
+	t.Cleanup(srv.Close)
+	return "oci://" + strings.TrimPrefix(srv.URL, "http://") + "/" + repo + ":v1"
+}
+
+func TestOCIBundleDataIsAvailableToPolicies(t *testing.T) {
+	usePlainHTTPRegistry(t)
+	ref := serveBundle(t, "policies", map[string]string{
+		"policy.rego": `package manifesto.allowed_registry
+
+deny contains msg if {
+	not allowed
+	msg := sprintf("%s is not from an allowed registry", [input.image])
+}
+
+allowed if {
+	some prefix in data.registries.allowed
+	startswith(input.image, prefix)
+}
+`,
+		"registries/data.json": `{"allowed": ["registry.example.com/"]}`,
+	})
+
+	e, err := Load(context.Background(), Options{Dirs: []string{ref}, NoBuiltins: true})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	for image, want := range map[string]int{"docker.io/nginx:1": 1, "registry.example.com/app:1": 0} {
+		vs, err := e.Eval(context.Background(), "Pod", map[string]any{"kind": "Pod", "image": image})
+		if err != nil || len(vs) != want {
+			t.Errorf("%s: want %d findings, got %+v, %v", image, want, vs, err)
+		}
+	}
+}
+
+func TestOCIBundleDataConflicts(t *testing.T) {
+	usePlainHTTPRegistry(t)
+	a := serveBundle(t, "a", map[string]string{"x/data.json": `{"v": 1}`})
+	b := serveBundle(t, "b", map[string]string{"x/data.json": `{"v": 2}`})
+	if _, _, _, err := LoadModules([]string{a, b}, true, VerifyOptions{}); err == nil || !strings.Contains(err.Error(), "data.x.v") {
+		t.Errorf("two bundles setting data.x.v: want a conflict error, got %v", err)
+	}
+	c := serveBundle(t, "c", map[string]string{"chart/data.json": `{"resources": []}`})
+	if _, _, _, err := LoadModules([]string{c}, true, VerifyOptions{}); err == nil || !strings.Contains(err.Error(), "data.chart") {
+		t.Errorf("bundle data under data.chart: want an error, got %v", err)
 	}
 }

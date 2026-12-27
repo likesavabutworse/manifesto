@@ -92,7 +92,7 @@ opa build -b policies/ -o bundle.tar.gz
 oras push ghcr.io/acme/policies:1.4.0 bundle.tar.gz:application/vnd.oci.image.layer.v1.tar+gzip
 ```
 
-Policy bundles are pulled with the same OCI client as `helm pull oci://...`: ambient auth via the Docker credential store/helpers/OIDC. The `oci://...` path is **Rego-only**. `ValidatingAdmissionPolicy`/CEL policies are silently skipped. 
+Policy bundles are pulled with the same OCI client as `helm pull oci://...`: ambient auth via the Docker credential store/helpers/OIDC. The `oci://...` path is **Rego-only**. `ValidatingAdmissionPolicy`/CEL policies are silently skipped. The bundle's data files (`data.json`, `data.yaml`) are loaded too, so policies can read them as `data.<path>`. Bundles may not set the same value twice, and `data.chart` is reserved for the rendered resources. 
 
 #### Signature verification
 
