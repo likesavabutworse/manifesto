@@ -51,7 +51,7 @@ jobs:
           if [ -z "$id" ]; then echo "::error::no ci run found for $SHA"; exit 1; fi
           gh run watch "$id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 > /dev/null
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
           # GoReleaser reads the version from the tag on HEAD.
@@ -84,7 +84,7 @@ jobs:
     needs: [release-please, release]
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
 
