@@ -1,0 +1,10 @@
+# The release image wraps the binaries GoReleaser already built and published,
+# so a release compiles once. Dockerfile builds from source for local use.
+FROM gcr.io/distroless/static-debian13:nonroot
+
+ARG TARGETOS
+ARG TARGETARCH
+
+COPY --chmod=755 manifesto_${TARGETOS}_${TARGETARCH} /manifesto
+
+ENTRYPOINT ["/manifesto"]
