@@ -31,22 +31,43 @@ jobs:
           done
           exit $status
 
+  # Only this job saves the Go cache: setup-go's built-in cache keeps
+  # whichever job saves first, and a job that compiles nothing saved it empty.
   test:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-go@v7
+      - id: go
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          # A dependency bump starts from the previous cache, not from nothing.
+          restore-keys: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
       - run: make all
 
   lint:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-go@v7
+      - id: go
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
       - uses: golangci/golangci-lint-action@v9
         with:
           version: latest
@@ -55,9 +76,6 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
