@@ -46,7 +46,6 @@ runs:
           Linux-ARM64)  asset=manifesto_linux_arm64 ;;
           macOS-X64)    asset=manifesto_darwin_amd64 ;;
           macOS-ARM64)  asset=manifesto_darwin_arm64 ;;
-          Windows-X64)  asset=manifesto_windows_amd64.exe ;;
           *) echo "::error::manifesto has no build for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
         esac
         dir="$RUNNER_TEMP/manifesto-bin"
@@ -60,10 +59,8 @@ runs:
         cd "$dir"
         if command -v sha256sum >/dev/null; then sum="sha256sum -c"; else sum="shasum -a 256 -c"; fi
         grep " $asset\$" checksums.txt | $sum -
-        bin=manifesto
-        case "$asset" in *.exe) bin=manifesto.exe ;; esac
-        mv "$asset" "$bin"
-        chmod +x "$bin"
+        mv "$asset" manifesto
+        chmod +x manifesto
         echo "$dir" >> "$GITHUB_PATH"
 
     - name: Scan
