@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/likesavabutworse/manifesto/internal/manifest"
 )
 
 const DefaultPath = ".manifesto/ignore.yaml"
@@ -49,7 +51,7 @@ func Load(path string) (*List, error) {
 		return &List{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("ignore file: %w", pathError(err))
+		return nil, fmt.Errorf("ignore file: %w", manifest.PathError(err))
 	}
 
 	var doc struct {
@@ -129,12 +131,4 @@ func fileMatches(re *regexp.Regexp, file string) bool {
 
 func compileGlob(pattern string) (*regexp.Regexp, error) {
 	return regexp.Compile("^" + strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, ".*") + "$")
-}
-
-func pathError(err error) error {
-	var pe *os.PathError
-	if errors.As(err, &pe) {
-		return fmt.Errorf("%s: %w", pe.Path, pe.Err)
-	}
-	return err
 }

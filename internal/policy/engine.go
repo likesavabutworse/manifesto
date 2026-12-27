@@ -69,14 +69,16 @@ type Engine struct {
 	Warnings []string
 }
 
-// Exported because the test runner needs the same module set the scanner sees.
-func LoadModules(dirs []string, noBuiltins bool, verify VerifyOptions) (map[string]*ast.Module, map[string]bool, error) {
-	modules := map[string]*ast.Module{}
-	builtin := map[string]bool{}
+// Exported because the test runner needs the same modules and data the
+// scanner sees. data holds the data files of oci:// bundles, merged.
+func LoadModules(dirs []string, noBuiltins bool, verify VerifyOptions) (modules map[string]*ast.Module, builtin map[string]bool, data map[string]any, err error) {
+	modules = map[string]*ast.Module{}
+	builtin = map[string]bool{}
+	data = map[string]any{}
 
 	entries, err := fs.ReadDir(builtinFS, "builtin")
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for _, e := range entries {
 		name := "builtin/" + e.Name()
@@ -87,11 +89,11 @@ func LoadModules(dirs []string, noBuiltins bool, verify VerifyOptions) (map[stri
 		}
 		b, err := builtinFS.ReadFile(name)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		m, err := parse(name, string(b))
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		modules[name] = m
 		builtin[name] = true
@@ -101,10 +103,16 @@ func LoadModules(dirs []string, noBuiltins bool, verify VerifyOptions) (map[stri
 		if isOCIRef(dir) {
 			b, err := pullBundle(dir, verify)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 			for _, mf := range b.Modules {
 				modules[dir+":"+mf.Path] = mf.Parsed
+			}
+			if _, ok := b.Data["chart"]; ok {
+				return nil, nil, nil, fmt.Errorf("%s: bundle data sets data.chart, which manifesto fills with the rendered resources", dir)
+			}
+			if err := mergeData(data, b.Data, "data"); err != nil {
+				return nil, nil, nil, fmt.Errorf("%s: %w", dir, err)
 			}
 			continue
 		}
@@ -128,10 +136,32 @@ func LoadModules(dirs []string, noBuiltins bool, verify VerifyOptions) (map[stri
 			return nil
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("loading policies from %s: %w", dir, err)
+			return nil, nil, nil, fmt.Errorf("loading policies from %s: %w", dir, err)
 		}
 	}
-	return modules, builtin, nil
+	return modules, builtin, data, nil
+}
+
+// Bundles may share a parent key but not set the same value, as OPA requires
+// of bundles loaded together.
+func mergeData(dst, src map[string]any, path string) error {
+	for k, v := range src {
+		p := path + "." + k
+		old, exists := dst[k]
+		if !exists {
+			dst[k] = v
+			continue
+		}
+		om, ok1 := old.(map[string]any)
+		nm, ok2 := v.(map[string]any)
+		if !ok1 || !ok2 {
+			return fmt.Errorf("bundle data sets %s, which another bundle already sets", p)
+		}
+		if err := mergeData(om, nm, p); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Falls back to pre-1.0 syntax so existing policies still load; OPA compiles
@@ -183,7 +213,7 @@ func WithUnsafeHint(err error, allowUnsafe bool) error {
 }
 
 func Load(ctx context.Context, opts Options) (*Engine, error) {
-	modules, builtin, err := LoadModules(opts.Dirs, opts.NoBuiltins, opts.Verify)
+	modules, builtin, data, err := LoadModules(opts.Dirs, opts.NoBuiltins, opts.Verify)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +228,8 @@ func Load(ctx context.Context, opts Options) (*Engine, error) {
 	for i, r := range opts.Resources {
 		resources[i] = r
 	}
-	store := inmem.NewFromObject(map[string]any{"chart": map[string]any{"resources": resources}})
+	data["chart"] = map[string]any{"resources": resources}
+	store := inmem.NewFromObject(data)
 
 	printer := opts.Print
 	if printer == nil {

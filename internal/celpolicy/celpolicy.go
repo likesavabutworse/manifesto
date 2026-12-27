@@ -9,6 +9,8 @@
 //   - `object` and `params` are dynamically typed, so an expression is not
 //     type-checked against the resource schema. Expressions that compile in a
 //     cluster compile here; some that a cluster rejects may not be caught.
+//   - Every object is checked as a CREATE, so a rule whose operations leave
+//     out CREATE never matches.
 //   - `authorizer` and `namespaceObject` are not available offline, and
 //     `request` carries only operation (always CREATE), name and namespace.
 //   - Objects are not defaulted. A cluster fills in defaults (a Deployment's
@@ -524,6 +526,14 @@ func matches(m *admissionv1.MatchResources, obj map[string]any) bool {
 	hit := func(rules []admissionv1.NamedRuleWithOperations) bool {
 		for _, r := range rules {
 			if !inList(r.APIGroups, group) || !inList(r.APIVersions, ver) {
+				continue
+			}
+			// A scan sees every object as created. Empty operations are
+			// accepted as "all": a cluster rejects them, but policies here
+			// have loaded without them so far.
+			if len(r.Operations) > 0 && !slices.ContainsFunc(r.Operations, func(op admissionv1.OperationType) bool {
+				return op == admissionv1.Create || op == admissionv1.OperationAll
+			}) {
 				continue
 			}
 			if !slices.ContainsFunc(r.Resources, func(s string) bool { return s == "*" || s == res }) {

@@ -192,7 +192,7 @@ func mergeValues(opts RenderOptions) (map[string]any, error) {
 			raw, err = os.ReadFile(f)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("values file %w", pathError(err))
+			return nil, fmt.Errorf("values file %w", PathError(err))
 		}
 		cur, err := chartloader.LoadValues(bytes.NewReader(raw))
 		if err != nil {
@@ -213,9 +213,9 @@ func mergeValues(opts RenderOptions) (map[string]any, error) {
 	return base, nil
 }
 
-// pathError words an os error as "<path>: <reason>", without the "open" or
+// PathError words an os error as "<path>: <reason>", without the "open" or
 // "stat" verb that means nothing to someone who typed a command line.
-func pathError(err error) error {
+func PathError(err error) error {
 	var pe *fs.PathError
 	if errors.As(err, &pe) {
 		return fmt.Errorf("%s: %w", pe.Path, pe.Err)
@@ -243,7 +243,7 @@ func LoadPath(path string) ([]Resource, error) {
 
 	info, err := os.Stat(path)
 	if err != nil {
-		return nil, pathError(err)
+		return nil, PathError(err)
 	}
 	var files []string
 	if info.IsDir() {

@@ -371,3 +371,19 @@ spec:
 		t.Fatalf("unselected object should be skipped: %+v, %v", vs, err)
 	}
 }
+
+// A scan only ever sees objects being created, so a rule limited to other
+// operations must not match.
+func TestRuleOperationsWithoutCreateDoNotMatch(t *testing.T) {
+	policy := func(ops string) string {
+		return strings.Replace(replicasPolicy, `      resources: ["deployments"]`, `      resources: ["deployments"]
+      operations: `+ops, 1)
+	}
+	for ops, want := range map[string]int{`["DELETE"]`: 0, `["UPDATE", "DELETE"]`: 0, `["CREATE"]`: 1, `["*"]`: 1} {
+		e := load(t, map[string]string{"p.yaml": policy(ops)})
+		vs, err := e.Eval(context.Background(), deployment(float64(1), nil))
+		if err != nil || len(vs) != want {
+			t.Errorf("operations %s: want %d findings, got %+v, %v", ops, want, vs, err)
+		}
+	}
+}
