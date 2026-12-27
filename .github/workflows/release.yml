@@ -56,9 +56,21 @@ jobs:
           ref: ${{ needs.release-please.outputs.tag_name }}
           # GoReleaser reads the version from the tag on HEAD.
           fetch-depth: 0
-      - uses: actions/setup-go@v7
+      - id: go
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
+      # Saved by ci's test job, and the path list must match it exactly to hit.
+      # Only the modules help here: GoReleaser's -trimpath cross-builds share
+      # no build cache with ci's.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
 
       - uses: goreleaser/goreleaser-action@v7
         with:
