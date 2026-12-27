@@ -335,7 +335,7 @@ steps:
   - uses: actions/checkout@v4
   - name: Fetch custom policies
     run: cp -r ../platform-policies/policies .manifesto/policies
-  - uses: likesavabutworse/manifesto@v0.1.3 # x-release-please-version
+  - uses: likesavabutworse/manifesto@v0.2.0 # x-release-please-version
     with:
       path: ./chart
       values: values/prod.yaml
