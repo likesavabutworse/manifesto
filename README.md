@@ -335,7 +335,7 @@ steps:
   - uses: actions/checkout@v4
   - name: Fetch custom policies
     run: cp -r ../platform-policies/policies .manifesto/policies
-  - uses: likesavabutworse/manifesto@main
+  - uses: likesavabutworse/manifesto@v0.1.2 # x-release-please-version
     with:
       path: ./chart
       values: values/prod.yaml
@@ -355,3 +355,14 @@ The `exit-code` output is manifesto's exit code (`0` clean, `1` findings, `2`
 error). A pull request from a fork gets no `security-events: write`, so set
 `upload-sarif: "false"` for those, or rely on `annotations: "true"`.
 The action uses the `gh` CLI, which every GitHub-hosted runner has.
+
+## Releases
+
+Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org)
+(`feat:`, `fix:`, `perf:`, ...; `!` marks a breaking change), enforced in CI;
+`make hooks` checks them locally. On every push to `main`,
+[release-please](https://github.com/googleapis/release-please) updates an open
+release PR with the next version and its [CHANGELOG.md](CHANGELOG.md) entry.
+Merging that PR tags the release, and the release workflow attaches the
+binaries and pushes the image to `ghcr.io/likesavabutworse/manifesto`. Before
+1.0, a breaking change bumps the minor version.

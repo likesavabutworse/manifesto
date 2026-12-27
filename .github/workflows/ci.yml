@@ -1,7 +1,7 @@
 name: ci
 
-# Releases are cut manually by pushing a tag (release.yml); this covers
-# every push to main and pull requests.
+# Releases are cut by merging release-please's release PR (release.yml);
+# this covers every push to main and pull requests.
 on:
   push:
     branches: [main]

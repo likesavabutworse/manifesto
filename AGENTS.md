@@ -41,5 +41,5 @@ Run `make` (or at minimum `fmt-check`, `vet`, `test`) plus `golangci-lint run` b
 - For bug fixes: add a failing test first (each internal package has a sibling `_test.go`), then fix.
 - Before changing behavior around policy evaluation, PSS, template linting, or ignore handling: identify root cause with concrete evidence (a failing policy example, a scan output, a test), not just a symptom.
 - Changes to `internal/policy/builtin` need corresponding `*_test.rego` coverage (and a `PolicyTest` fixture for CEL/ValidatingAdmissionPolicy changes).
-- Releases are tagged, not automatic on merge — don't assume a merge to main publishes a release (see `.goreleaser.yaml`, `.github/workflows/release.yml`).
+- Releases come only from merging release-please's release PR (see `.github/workflows/release.yml`); an ordinary merge to main doesn't publish one. Don't hand-edit CHANGELOG.md or the version in `.release-please-manifest.json` outside that PR.
 - Never install extra dependencies unless explicitly asked.

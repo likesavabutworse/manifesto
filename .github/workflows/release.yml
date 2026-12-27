@@ -1,23 +1,43 @@
 name: build and release
 
+# release-please keeps a release PR open with the next version and its
+# CHANGELOG.md entry, computed from Conventional Commit subjects. Merging that
+# PR tags the release and creates it as a draft; the jobs below then attach the
+# binaries, publish it and push the image. They run here rather than on the tag
+# push because a tag created with GITHUB_TOKEN triggers no other workflow.
 on:
   push:
-    # A release is cut by hand: tag the commit (e.g. `git tag v1.2.0`) and
-    # push the tag. GoReleaser reads the version from the tag on HEAD.
-    tags: ["v*"]
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
+  issues: write
+  pull-requests: write
   packages: write
 
 jobs:
+  release-please:
+    runs-on: ubuntu-26.04
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@v5
+
   release:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v5
         with:
-          # GoReleaser needs the full history and tags to find the previous
-          # release for the changelog.
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          # GoReleaser reads the version from the tag on HEAD.
           fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
@@ -33,10 +53,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   image:
-    needs: release
+    needs: [release-please, release]
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
 
       - uses: docker/setup-buildx-action@v4
 
@@ -51,7 +73,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=match,pattern=v(.*),group=1
+            type=match,pattern=v(.*),group=1,value=${{ needs.release-please.outputs.tag_name }}
             type=raw,value=latest
             type=sha
 
@@ -64,7 +86,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            VERSION=${{ github.ref_name }}
+            VERSION=${{ needs.release-please.outputs.tag_name }}
           provenance: true
           sbom: true
           cache-from: type=gha
