@@ -11,6 +11,7 @@ make test         # go test ./...
 make vet          # go vet ./...
 make fmt          # gofmt -w .
 make fmt-check    # fails if gofmt would change anything
+make hooks        # check commit subjects locally (Conventional Commits)
 golangci-lint run # lint, matches CI (.github/workflows/ci.yml); no Makefile target yet
 ```
 
@@ -34,6 +35,7 @@ Run `make` (or at minimum `fmt-check`, `vet`, `test`) plus `golangci-lint run` b
 
 ## Conventions
 
+- Commit subjects follow Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`, ...; `!` for breaking). CI enforces it; `make hooks` checks locally. Releases and CHANGELOG.md are generated from them.
 - Small, atomic diffs. One concern per change. Never mix formatting and logic changes.
 - Comments only for WHY, never what the code does.
 - For bug fixes: add a failing test first (each internal package has a sibling `_test.go`), then fix.
